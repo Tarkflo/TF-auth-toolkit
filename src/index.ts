@@ -116,7 +116,7 @@ export function createAuthToolkit(options: AuthToolkitOptions) {
   function taskUrl(task: string, { product, loginHint, token }: AuthTaskOptions = {}): string {
     if (!AUTH_TASK.test(task)) throw new TypeError('Invalid authentication task')
     if (product !== undefined && !AUTH_PRODUCTS.has(product)) throw new TypeError('Invalid authentication product')
-    if (token !== undefined && (task !== 'password-reset' || !/^[a-fA-F0-9]{1,64}$/.test(token))) {
+    if (token !== undefined && (task !== 'password-reset' || !/^[a-f0-9]{64}$/.test(token))) {
       throw new TypeError('Invalid authentication task token')
     }
     const url = new URL(`/tasks/${task}`, issuer)
