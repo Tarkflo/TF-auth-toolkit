@@ -131,13 +131,13 @@ export function createAuthToolkit(options: AuthToolkitOptions) {
     navigation.assign(taskUrl(task, options))
   }
 
-  function passwordResetUrl(options: Omit<AuthTaskOptions, 'token'> & { token?: string } = {}): string {
+  function passwordResetUrl(options: AuthTaskOptions = {}): string {
     return taskUrl('password-reset', options)
   }
 
   function startPasswordReset(
     navigation: AuthNavigation = window.location,
-    options: Omit<AuthTaskOptions, 'token'> & { token?: string } = {},
+    options: AuthTaskOptions = {},
   ): void {
     startTask('password-reset', navigation, options)
   }
