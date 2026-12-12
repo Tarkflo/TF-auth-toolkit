@@ -8,6 +8,8 @@ const DEFAULT_AUTH_ORIGIN = 'https://auth.tarkflo.com'
 const MAX_OAUTH_PARAMETER_LENGTH = 2_048
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
 const PATH_PREFIX = /^\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\/?$/
+const AUTH_TASK = /^[a-z][a-z0-9-]{0,63}$/
+const AUTH_PRODUCTS = new Set(['admin', 'hire', 'orbit'])
 
 export interface AuthToolkitOptions {
   apiBase: string
@@ -23,6 +25,18 @@ export interface AuthToolkitOptions {
 export interface AuthStartOptions {
   loginHint?: string
   reauth?: { action: string; target: string }
+}
+
+/** Context passed to first-party Auth task pages (password reset, recovery, etc.). */
+export interface AuthTaskOptions {
+  product?: 'admin' | 'hire' | 'orbit'
+  loginHint?: string
+  /** Only accepted for the password-reset task; callers cannot supply arbitrary query fields. */
+  token?: string
+}
+
+export interface AuthNavigation {
+  assign(url: string): void
 }
 
 export interface AuthCallbackResult {
@@ -98,6 +112,44 @@ export function createAuthToolkit(options: AuthToolkitOptions) {
     return url.href
   }
 
+  /** Build a URL for a task hosted by the central Auth service, not a product app. */
+  function taskUrl(task: string, { product, loginHint, token }: AuthTaskOptions = {}): string {
+    if (!AUTH_TASK.test(task)) throw new TypeError('Invalid authentication task')
+    if (product !== undefined && !AUTH_PRODUCTS.has(product)) throw new TypeError('Invalid authentication product')
+    if (token !== undefined && (task !== 'password-reset' || !/^[a-fA-F0-9]{1,64}$/.test(token))) {
+      throw new TypeError('Invalid authentication task token')
+    }
+    const url = new URL(`/tasks/${task}`, issuer)
+    if (product) url.searchParams.set('product', product)
+    const hint = loginHint?.trim()
+    if (hint && hint.length <= 320 && !/[\x00-\x1f\x7f]/.test(hint)) url.searchParams.set('login_hint', hint)
+    if (token) url.searchParams.set('token', token)
+    return url.href
+  }
+
+  function startTask(task: string, navigation: AuthNavigation = window.location, options: AuthTaskOptions = {}): void {
+    navigation.assign(taskUrl(task, options))
+  }
+
+  function passwordResetUrl(options: Omit<AuthTaskOptions, 'token'> & { token?: string } = {}): string {
+    return taskUrl('password-reset', options)
+  }
+
+  function startPasswordReset(
+    navigation: AuthNavigation = window.location,
+    options: Omit<AuthTaskOptions, 'token'> & { token?: string } = {},
+  ): void {
+    startTask('password-reset', navigation, options)
+  }
+
+  function reauthUrl(action: string, target: string): string {
+    return startUrl(undefined, { reauth: { action, target } })
+  }
+
+  function startReauth(action: string, target: string, navigation: AuthNavigation = window.location): void {
+    navigation.assign(reauthUrl(action, target))
+  }
+
   async function completeCallback(search: string, request: AuthRequestOptions = {}): Promise<AuthCallbackResult> {
     const input = parseCallback(search, issuer)
     let response: Response
@@ -128,5 +180,17 @@ export function createAuthToolkit(options: AuthToolkitOptions) {
     return postAuth(endpoint(action), request, { headers, ...(jsonContent ? { body: '{}' } : {}) })
   }
 
-  return { authOrigin: () => issuer, startUrl, ...storage, completeCallback, postSessionAction }
+  return {
+    authOrigin: () => issuer,
+    startUrl,
+    taskUrl,
+    startTask,
+    passwordResetUrl,
+    startPasswordReset,
+    reauthUrl,
+    startReauth,
+    ...storage,
+    completeCallback,
+    postSessionAction,
+  }
 }

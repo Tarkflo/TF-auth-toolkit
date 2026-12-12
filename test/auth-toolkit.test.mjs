@@ -31,6 +31,40 @@ test('uses a fixed HTTPS BFF URL and only the intended login or step-up paramete
   assert.throws(() => toolkit.startUrl('/', { reauth: { action: 'force_company_delete', target: '' } }), TypeError)
 })
 
+test('routes reusable auth tasks to the central service and constrains task context', () => {
+  const toolkit = createAuthToolkit(options)
+  const reset = new URL(toolkit.passwordResetUrl({
+    product: 'hire', loginHint: ' person@example.test ', token: 'a'.repeat(64),
+  }))
+  assert.equal(reset.origin, ISSUER)
+  assert.equal(reset.pathname, '/tasks/password-reset')
+  assert.deepEqual([...reset.searchParams], [
+    ['product', 'hire'], ['login_hint', 'person@example.test'], ['token', 'a'.repeat(64)],
+  ])
+  assert.equal(new URL(toolkit.taskUrl('account-security', { product: 'admin' })).pathname, '/tasks/account-security')
+  assert.throws(() => toolkit.taskUrl('../logout'), TypeError)
+  assert.throws(() => toolkit.taskUrl('password-reset', { product: 'unexpected' }), TypeError)
+  assert.throws(() => toolkit.taskUrl('account-security', { token: 'secret' }), TypeError)
+  assert.throws(() => toolkit.passwordResetUrl({ token: 'not-a-reset-token' }), TypeError)
+
+  const assign = []
+  toolkit.startPasswordReset({ assign: value => assign.push(value) }, { product: 'hire' })
+  assert.equal(new URL(assign[0]).href, `${ISSUER}/tasks/password-reset?product=hire`)
+})
+
+test('exposes re-auth as a first-party task on the product BFF without changing its contract', () => {
+  const toolkit = createAuthToolkit(options)
+  const reauth = new URL(toolkit.reauthUrl('force_company_delete', 'team-id'))
+  assert.equal(reauth.origin, API)
+  assert.equal(reauth.pathname, '/admin/auth/oidc/start')
+  assert.deepEqual([...reauth.searchParams], [
+    ['reauthAction', 'force_company_delete'], ['reauthTarget', 'team-id'],
+  ])
+  const assign = []
+  toolkit.startReauth('force_company_delete', 'team-id', { assign: value => assign.push(value) })
+  assert.equal(assign[0], reauth.href)
+})
+
 test('rejects unsafe service configuration and permits explicit HTTP loopback development', () => {
   for (const override of [
     { apiBase: 'http://example.test', allowLocalhost: true },
