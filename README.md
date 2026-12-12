@@ -1,5 +1,7 @@
 # Tarkflo Auth Toolkit
 
+[**API Reference**](API.md) — TypeScript types, parameters, defaults, and errors.
+
 `@tarkflo/auth-toolkit` is a browser client for Tarkflo's cookie-based sign-in. It builds sign-in URLs, validates and forwards OpenID Connect (OIDC) callbacks, and sends session requests to the application's backend-for-frontend (BFF). It does not start an auth server, exchange authorization codes directly with the issuer, or store tokens in browser storage.
 
 ## How sign-in works
@@ -117,8 +119,6 @@ flowchart TD
 Without `sanitizeStoredReturnTo`, storage accepts only local paths. With it, the product can allowlist an exact HTTPS origin or route. Storage is best-effort, and `consumeReturnTo()` returns `null` if there is no usable value. Stored navigation is not an authentication state and should never override a server-selected step-up destination.
 
 ## API reference
-
-For every exported TypeScript type, parameter, default, and error, see the [full API reference](API.md) in the source repository.
 
 | Toolkit method | Behavior |
 | --- | --- |
