@@ -1,0 +1,25 @@
+{
+  "name": "@tarkflo/auth-toolkit",
+  "version": "0.1.0",
+  "description": "Browser client for Tarkflo's cookie-based authentication handoff",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepack": "npm run build",
+    "test": "npm run build && node --test"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}
