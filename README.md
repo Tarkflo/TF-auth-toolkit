@@ -118,6 +118,8 @@ Without `sanitizeStoredReturnTo`, storage accepts only local paths. With it, the
 
 ## API reference
 
+For every exported TypeScript type, parameter, default, and error, see the [full API reference](API.md) in the source repository.
+
 | Toolkit method | Behavior |
 | --- | --- |
 | `authOrigin()` | Returns the normalized issuer origin. |
