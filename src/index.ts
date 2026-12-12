@@ -15,6 +15,8 @@ export interface AuthToolkitOptions {
   apiBase: string
   pathPrefix: string
   authOrigin?: string
+  /** Registered product destination after a hosted Auth task succeeds. */
+  taskFallbackUrl?: string
   allowLocalhost?: boolean
   storageKey?: string
   sanitizeReturnTo?: (value: string | null | undefined) => string
@@ -31,6 +33,8 @@ export interface AuthStartOptions {
 export interface AuthTaskOptions {
   product?: 'admin' | 'hire' | 'orbit'
   loginHint?: string
+  /** Overrides the default task destination with another registered product URL. */
+  fallbackUrl?: string
   /** Only accepted for the password-reset task; callers cannot supply arbitrary query fields. */
   token?: string
 }
@@ -113,7 +117,7 @@ export function createAuthToolkit(options: AuthToolkitOptions) {
   }
 
   /** Build a URL for a task hosted by the central Auth service, not a product app. */
-  function taskUrl(task: string, { product, loginHint, token }: AuthTaskOptions = {}): string {
+  function taskUrl(task: string, { product, loginHint, token, fallbackUrl = options.taskFallbackUrl }: AuthTaskOptions = {}): string {
     if (!AUTH_TASK.test(task)) throw new TypeError('Invalid authentication task')
     if (product !== undefined && !AUTH_PRODUCTS.has(product)) throw new TypeError('Invalid authentication product')
     if (token !== undefined && (task !== 'password-reset' || !/^[a-f0-9]{64}$/.test(token))) {
@@ -124,6 +128,15 @@ export function createAuthToolkit(options: AuthToolkitOptions) {
     const hint = loginHint?.trim()
     if (hint && hint.length <= 320 && !/[\x00-\x1f\x7f]/.test(hint)) url.searchParams.set('login_hint', hint)
     if (token) url.searchParams.set('token', token)
+    if (fallbackUrl !== undefined) {
+      const target = serviceUrl(fallbackUrl, allowLocalhost)
+      if (target.href !== fallbackUrl || target.href.length > MAX_OAUTH_PARAMETER_LENGTH
+        || (target.pathname !== '/' && !PATH_PREFIX.test(target.pathname))
+        || (options.taskFallbackUrl && target.origin !== new URL(options.taskFallbackUrl).origin)) {
+        throw new TypeError('Invalid authentication task fallback URL')
+      }
+      url.searchParams.set('fallback_url', target.href)
+    }
     return url.href
   }
 

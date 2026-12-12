@@ -52,6 +52,24 @@ test('routes reusable auth tasks to the central service and constrains task cont
   assert.equal(new URL(assign[0]).href, `${ISSUER}/tasks/password-reset?product=hire`)
 })
 
+test('supplies a product fallback to hosted tasks without changing OAuth navigation', () => {
+  const taskFallbackUrl = 'https://hire.example.test/login'
+  const toolkit = createAuthToolkit({ ...options, taskFallbackUrl })
+  const assign = value => assert.equal(new URL(value).searchParams.get('fallback_url'), taskFallbackUrl)
+  toolkit.startPasswordReset({ assign }, { product: 'hire', token: 'a'.repeat(64) })
+  const fallbackUrl = 'https://hire.example.test/account/security'
+  assert.equal(new URL(toolkit.taskUrl('account-security', { fallbackUrl })).searchParams.get('fallback_url'), fallbackUrl)
+  assert.equal(new URL(toolkit.startUrl('/')).searchParams.has('fallback_url'), false)
+  for (const url of ['//evil.test/login', 'https://evil.test/login', 'javascript:alert(1)',
+    'https://user@hire.example.test/login', 'http://hire.example.test/login', taskFallbackUrl + '?token=secret',
+    taskFallbackUrl + '#secret', taskFallbackUrl + '/..//evil.test']) {
+    assert.throws(() => toolkit.passwordResetUrl({ fallbackUrl: url }), TypeError)
+  }
+  const local = 'http://localhost:5178/login'
+  assert.throws(() => createAuthToolkit(options).passwordResetUrl({ fallbackUrl: local }), TypeError)
+  assert.equal(new URL(createAuthToolkit({ ...options, allowLocalhost: true }).passwordResetUrl({ fallbackUrl: local })).searchParams.get('fallback_url'), local)
+})
+
 test('exposes re-auth as a first-party task on the product BFF without changing its contract', () => {
   const toolkit = createAuthToolkit(options)
   const reauth = new URL(toolkit.reauthUrl('force_company_delete', 'team-id'))
